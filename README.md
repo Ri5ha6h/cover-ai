@@ -4,20 +4,9 @@ Cover Letter Studio is a local-first TanStack Start app for generating tailored 
 
 ## Sample Screenshot / GIF
 
-Add a product screenshot or short demo GIF here so people can quickly see the workspace before running it locally.
-
-Suggested assets:
-
-- `docs/workspace-overview.png`
-- `docs/generate-flow.gif`
-
-Example markdown once you add them:
-
-```md
 ![Workspace overview](docs/workspace-overview.png)
 
-![Generate flow demo](docs/generate-flow.gif)
-```
+![Generate flow demo](docs/generate-flow.png)
 
 It supports:
 
