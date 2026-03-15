@@ -1,7 +1,10 @@
 import { useState } from "react"
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
+import { useMutation, useQuery } from "convex/react"
 import { Trash2 } from "lucide-react"
 import { formatBytes, formatDate } from "@/components/app/shared"
+import { api } from "@/lib/convex"
+import type { ResumeRecord } from "@/lib/domain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,23 +14,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { deleteResume, listResumesServer } from "@/server/functions"
 
 export const Route = createFileRoute("/resumes")({
-  loader: async () => listResumesServer(),
   component: ResumesPage,
 })
 
 function ResumesPage() {
-  const router = useRouter()
-  const resumes = Route.useLoaderData()
+  const resumes = useQuery(api.resumes.list, {}) as ResumeRecord[] | undefined
+  const deleteResume = useMutation(api.resumes.deleteById)
   const [deletingResumeId, setDeletingResumeId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
   async function handleDelete(resumeId: string, resumeName: string) {
     if (
       !window.confirm(
-        `Delete ${resumeName}? This removes the uploaded file and parsed resume text from local storage.`
+        `Delete ${resumeName}? This removes the uploaded file and parsed resume text from Convex storage.`
       )
     ) {
       return
@@ -37,14 +38,26 @@ function ResumesPage() {
     setFeedback(null)
 
     try {
-      await deleteResume({ data: { resumeId } })
-      await router.invalidate({ sync: true })
-      setFeedback("Resume deleted from the local library.")
+      await deleteResume({ resumeId })
+      setFeedback("Resume deleted from Convex.")
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Delete failed.")
     } finally {
       setDeletingResumeId(null)
     }
+  }
+
+  if (!resumes) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Loading resumes</CardTitle>
+          <CardDescription>
+            Fetching your stored resume library.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
   }
 
   return (

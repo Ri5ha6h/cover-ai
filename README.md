@@ -1,47 +1,48 @@
 # Cover Letter Studio
 
-Cover Letter Studio is a local-first TanStack Start app for generating tailored cover letters from a resume and a pasted job description.
+Cover Letter Studio is a TanStack Start app for generating tailored cover letters from a resume and a pasted job description.
 
-## Sample Screenshot / GIF
+It uses:
+
+- WorkOS AuthKit for authentication
+- Convex for user data, application history, and resume file storage
+- Oxlint + oxfmt for linting and formatting
+- OpenRouter through the AI SDK for generation
+
+## Sample Screens
 
 ![Workspace overview](docs/workspace-overview.png)
 
 ![Generate flow demo](docs/generate-flow.png)
 
-It supports:
+## Features
 
 - resume upload as `.txt`, `.pdf`, `.png`, `.jpg`, `.jpeg`, or `.webp`
-- local resume parsing and OCR
-- job-description analysis with blocker detection
+- authenticated per-user workspaces
+- resume parsing and OCR
+- blocker detection against job requirements
 - exactly 5 generated cover letter variants
 - variant selection, editing, copy, and download
-- local application history backed by SQLite
+- saved resumes and application history in Convex
 
 ## Stack
 
 - TanStack Start + React 19
 - shadcn UI
 - Bun
-- SQLite via `better-sqlite3` + Drizzle
+- Convex
+- WorkOS AuthKit
 - OpenRouter through the AI SDK
 
-## Local Setup
+## Setup
 
-### 1. Prerequisites
-
-- Bun installed
-- Node-compatible build environment for native modules like `better-sqlite3` and `sharp`
-- An OpenRouter API key
-
-### 2. Clone and install
+### 1. Install dependencies
 
 ```bash
-git clone <your-fork-or-repo-url>
-cd generate-cover-letter
 bun install
 ```
 
-### 3. Configure environment variables
+### 2. Configure environment variables
 
 Copy the example env file:
 
@@ -49,132 +50,151 @@ Copy the example env file:
 cp .env.example .env
 ```
 
-Then set at least:
+Required values:
 
 ```env
+VITE_CONVEX_URL=https://your-deployment.convex.cloud
+CONVEX_URL=https://your-deployment.convex.cloud
+VITE_WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
+WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
+VITE_WORKOS_REDIRECT_URI=http://localhost:5173/callback
 OPENROUTER_API_KEY=your_openrouter_api_key
 ```
 
 Optional:
 
 ```env
+VITE_WORKOS_API_HOSTNAME=https://api.workos.com
+WORKOS_ISSUER=https://api.workos.com
 OPENROUTER_MODEL=google/gemini-3.1-flash-lite-preview
 ```
 
-If `OPENROUTER_MODEL` is omitted, the app defaults to `google/gemini-3.1-flash-lite-preview`.
+Notes:
 
-### 4. Start the app
+- `VITE_CONVEX_URL` is used by the browser.
+- `CONVEX_URL` is used by the server-side workflow layer.
+- `WORKOS_CLIENT_ID` is required by `convex/auth.config.ts`.
+- The app is pinned to `http://localhost:5173` in dev. If that port is busy, `bun run dev` will fail instead of silently switching ports.
 
-Standard local dev:
+### 3. Configure Convex
+
+Run Convex in a separate terminal:
+
+```bash
+bun run convex:dev
+```
+
+The first run will link or create your Convex project and generate the local Convex metadata it needs.
+
+Whenever you change:
+
+- `convex/auth.config.ts`
+- `convex/schema.ts`
+- Convex functions under `convex/`
+
+restart `bun run convex:dev`.
+
+### 4. Configure WorkOS AuthKit
+
+In WorkOS:
+
+1. Create an AuthKit application.
+2. Add `http://localhost:5173` to allowed origins.
+3. Add `http://localhost:5173/callback` as an allowed redirect URI.
+4. Copy the client ID into `VITE_WORKOS_CLIENT_ID` and `WORKOS_CLIENT_ID`.
+5. Optionally set the App Homepage URL to `http://localhost:5173`.
+
+The app now passes an explicit `returnTo` on logout, so the homepage setting is optional for local development, but it is still a good default to configure in WorkOS.
+
+References:
+
+- https://workos.com/docs/authkit/client-only
+- https://docs.convex.dev/auth/authkit/add-to-app
+
+### 5. Start the app
+
+Start Convex:
+
+```bash
+bun run convex:dev
+```
+
+In another terminal, start the app:
 
 ```bash
 bun run dev
 ```
 
-If you use `portless` in your environment, there is also:
-
-```bash
-bun run dev:portless
-```
-
-`portless` references:
-
-- Docs: https://port1355.dev/
-- GitHub: https://github.com/vercel-labs/portless
-
-### 5. Open the app
-
-Vite will print the local URL in the terminal, usually something like:
+Then open:
 
 ```txt
 http://localhost:5173
 ```
 
-## Data Storage
+If you use `portless`:
 
-The app writes local runtime data to `data/`.
+```bash
+bun run dev:portless
+```
 
-That folder contains things like:
+If you do that, update your WorkOS allowed origin and redirect URI to the actual portless URL. Do not keep `localhost:5173/callback` in WorkOS unless the app is really running there.
 
-- `data/app.db`
-- `data/app.db-wal`
-- `data/app.db-shm`
-- uploaded resume files under `data/uploads/`
-
-These files should not be committed to Git because they may contain:
-
-- personal resumes
-- generated application history
-- local SQLite state
-- machine-specific WAL/SHM files
-
-This repo now ignores everything inside `data/` except `data/.gitkeep`.
-
-### Should `data/` be pushed to GitHub?
-
-No, not in normal use.
-
-Recommended:
-
-- commit `data/.gitkeep`
-- ignore all generated DB and upload files
-- keep local test/application data out of the repository
-
-## Common Commands
+## Commands
 
 ```bash
 bun run dev
-bun run build
-bun run typecheck
-bun run test
-```
-
-## Contributing
-
-Small, focused pull requests are the best fit for this repo.
-
-Suggested flow:
-
-1. Fork the repo and create a feature branch.
-2. Run `bun install`.
-3. Create `.env` from `.env.example`.
-4. Make your changes.
-5. Run:
-
-```bash
+bun run dev:portless
+bun run convex:dev
+bun run lint
+bun run lint:fix
+bun run format
+bun run format:check
 bun run typecheck
 bun run test
 bun run build
 ```
 
-Before opening a PR:
+## Architecture Notes
 
-- do not commit `.env`
-- do not commit anything inside `data/` except `.gitkeep`
-- include screenshots or a short GIF for UI changes when possible
-
-## Notes
-
-- The SQLite database is created automatically on first run.
-- Resume files and generated application history are stored locally.
-- If you change environment variables, restart the dev server.
-- On a different OS/architecture, native packages such as `better-sqlite3` and `sharp` should be installed on that machine rather than copied from another build output.
+- Resume files are stored in Convex file storage.
+- Resume metadata, parsed text, generated variants, and applications are stored in Convex documents.
+- OCR/PDF parsing and OpenRouter generation still run in the app server layer.
+- Auth is handled client-side with WorkOS AuthKit, while Convex validates the WorkOS JWTs in `convex/auth.config.ts`.
+- The app syncs the signed-in WorkOS user into the Convex `users` table on login.
 
 ## Troubleshooting
 
-### Database looks empty but the UI still shows data
+### Stuck on "Loading your workspace"
 
-SQLite runs in WAL mode, so recent changes may be in `data/app.db-wal`, not only in `data/app.db`.
+Usually means WorkOS login succeeded but Convex auth did not.
 
-### `OPENROUTER_API_KEY` missing
+Check:
 
-Make sure `.env` exists and the dev server was restarted after editing it.
+- `WORKOS_CLIENT_ID` matches the same WorkOS app as `VITE_WORKOS_CLIENT_ID`
+- `bun run convex:dev` was restarted after changing `convex/auth.config.ts`
+- the Convex deployment URL in `CONVEX_URL` / `VITE_CONVEX_URL` is correct
 
-### Native module errors
+### Redirect returns to `localhost` but the browser says connection refused
 
-If `better-sqlite3` or `sharp` fail to load, reinstall dependencies on the target machine:
+Your WorkOS redirect URI and the actual dev server URL do not match.
 
-```bash
-rm -rf node_modules bun.lock
-bun install
+For normal local dev, use:
+
+```txt
+http://localhost:5173/callback
 ```
+
+If you are using `portless`, use the real portless callback URL instead.
+
+### Email is `null` in the Convex `users` table
+
+The app now falls back to the WorkOS client user profile when syncing the Convex user record. Sign out and sign back in after pulling the latest changes.
+
+### Logout shows a WorkOS homepage error
+
+The app now passes an explicit logout `returnTo`, so local logout should return to the app root. If you still see the WorkOS homepage error, restart the dev server and verify you are running the latest code.
+
+## Notes
+
+- If you change environment variables, restart both the Vite dev server and `convex dev`.
+- Build output includes native dependencies like `sharp`, so production runtime OS/architecture must match the build target or rebuild there.

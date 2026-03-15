@@ -172,7 +172,8 @@ describe("OpenRouter generation", () => {
                 variants: Array.from({ length: 5 }, (_, index) => ({
                   title: `Short ${index + 1}`,
                   toneLabel: `Tone ${index + 1}`,
-                  summary: "This option is intentionally too short for the first pass.",
+                  summary:
+                    "This option is intentionally too short for the first pass.",
                   contentMarkdown:
                     "Dear Hiring Team, I am interested in the role and would value the opportunity to contribute. Thank you.",
                   matchRationale:
@@ -196,7 +197,7 @@ describe("OpenRouter generation", () => {
             },
           }
         },
-      },
+      }
     )
 
     expect(calls).toBe(2)
@@ -309,9 +310,7 @@ describe("OpenRouter generation", () => {
 
   it("uses the built-in default model when no env override exists", () => {
     delete process.env.OPENROUTER_MODEL
-    expect(getOpenRouterModelId()).toBe(
-      "google/gemini-3.1-flash-lite-preview"
-    )
+    expect(getOpenRouterModelId()).toBe("google/gemini-3.1-flash-lite-preview")
   })
 
   it("respects the OPENROUTER_MODEL env override", () => {
