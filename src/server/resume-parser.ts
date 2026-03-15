@@ -1,11 +1,13 @@
 import { mkdir } from "node:fs/promises"
 import { basename } from "node:path"
+import path from "node:path"
 import type {
   ParseResumeResult,
   ResumeProfile,
   ResumeSourceKind,
 } from "@/lib/domain"
-import { appPaths } from "@/server/db"
+
+const TESSERACT_CACHE_DIR = path.join(process.cwd(), "data", ".tesseract-cache")
 
 const SKILL_CATALOG = [
   "react",
@@ -132,7 +134,7 @@ async function parsePdfText(buffer: Buffer) {
 async function parseImageText(buffer: Buffer, fileName: string) {
   const Tesseract = await import("tesseract.js")
   const sharp = (await import("sharp")).default
-  await mkdir(appPaths.tesseractCacheDir, { recursive: true })
+  await mkdir(TESSERACT_CACHE_DIR, { recursive: true })
 
   const resized = await sharp(buffer)
     .rotate()
@@ -147,7 +149,7 @@ async function parseImageText(buffer: Buffer, fileName: string) {
 
   Tesseract.setLogging(false)
   const worker = await Tesseract.createWorker("eng", 1, {
-    cachePath: appPaths.tesseractCacheDir,
+    cachePath: TESSERACT_CACHE_DIR,
   })
 
   try {

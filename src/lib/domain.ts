@@ -32,7 +32,7 @@ export type ResumeRecord = {
   originalFileName: string
   mimeType: string
   sourceKind: ResumeSourceKind
-  filePath: string
+  storageId: string
   fileSizeBytes: number
   parsedText: string
   parseStatus: ParseStatus

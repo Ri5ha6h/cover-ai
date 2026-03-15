@@ -1,47 +1,48 @@
 # Cover Letter Studio
 
-Cover Letter Studio is a local-first TanStack Start app for generating tailored cover letters from a resume and a pasted job description.
+Cover Letter Studio is a TanStack Start app for generating tailored cover letters from a resume and a pasted job description.
 
-## Sample Screenshot / GIF
+It now uses:
+
+- WorkOS AuthKit for authentication
+- Convex for user data, application history, and resume file storage
+- Oxlint + oxfmt for linting and formatting
+- OpenRouter through the AI SDK for generation
+
+## Sample Screens
 
 ![Workspace overview](docs/workspace-overview.png)
 
 ![Generate flow demo](docs/generate-flow.png)
 
-It supports:
+## Features
 
 - resume upload as `.txt`, `.pdf`, `.png`, `.jpg`, `.jpeg`, or `.webp`
-- local resume parsing and OCR
-- job-description analysis with blocker detection
+- authenticated per-user workspaces
+- resume parsing and OCR
+- blocker detection against job requirements
 - exactly 5 generated cover letter variants
 - variant selection, editing, copy, and download
-- local application history backed by SQLite
+- saved resumes and application history in Convex
 
 ## Stack
 
 - TanStack Start + React 19
 - shadcn UI
 - Bun
-- SQLite via `better-sqlite3` + Drizzle
+- Convex
+- WorkOS AuthKit
 - OpenRouter through the AI SDK
 
-## Local Setup
+## Setup
 
-### 1. Prerequisites
-
-- Bun installed
-- Node-compatible build environment for native modules like `better-sqlite3` and `sharp`
-- An OpenRouter API key
-
-### 2. Clone and install
+### 1. Install dependencies
 
 ```bash
-git clone <your-fork-or-repo-url>
-cd generate-cover-letter
 bun install
 ```
 
-### 3. Configure environment variables
+### 2. Configure environment variables
 
 Copy the example env file:
 
@@ -49,132 +50,76 @@ Copy the example env file:
 cp .env.example .env
 ```
 
-Then set at least:
+Required values:
 
 ```env
+VITE_CONVEX_URL=https://your-deployment.convex.cloud
+CONVEX_URL=https://your-deployment.convex.cloud
+VITE_WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
+WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
+VITE_WORKOS_REDIRECT_URI=http://localhost:5173
 OPENROUTER_API_KEY=your_openrouter_api_key
 ```
 
 Optional:
 
 ```env
+VITE_WORKOS_API_HOSTNAME=https://api.workos.com
+WORKOS_ISSUER=https://api.workos.com
 OPENROUTER_MODEL=google/gemini-3.1-flash-lite-preview
 ```
 
-If `OPENROUTER_MODEL` is omitted, the app defaults to `google/gemini-3.1-flash-lite-preview`.
+### 3. Configure Convex
 
-### 4. Start the app
+Run Convex in a separate terminal:
 
-Standard local dev:
+```bash
+bun run convex:dev
+```
+
+The first run will link or create your Convex project and generate the local Convex metadata it needs.
+
+### 4. Configure WorkOS AuthKit
+
+In WorkOS:
+
+1. Create an AuthKit application.
+2. Add `http://localhost:5173` to allowed origins.
+3. Add your redirect URI, for example `http://localhost:5173`.
+4. Copy the client ID into `VITE_WORKOS_CLIENT_ID` and `WORKOS_CLIENT_ID`.
+
+References:
+
+- https://workos.com/docs/authkit/client-only
+- https://docs.convex.dev/auth/authkit/add-to-app
+
+### 5. Start the app
 
 ```bash
 bun run dev
 ```
 
-If you use `portless` in your environment, there is also:
+If you use `portless`:
 
 ```bash
 bun run dev:portless
 ```
 
-`portless` references:
-
-- Docs: https://port1355.dev/
-- GitHub: https://github.com/vercel-labs/portless
-
-### 5. Open the app
-
-Vite will print the local URL in the terminal, usually something like:
-
-```txt
-http://localhost:5173
-```
-
-## Data Storage
-
-The app writes local runtime data to `data/`.
-
-That folder contains things like:
-
-- `data/app.db`
-- `data/app.db-wal`
-- `data/app.db-shm`
-- uploaded resume files under `data/uploads/`
-
-These files should not be committed to Git because they may contain:
-
-- personal resumes
-- generated application history
-- local SQLite state
-- machine-specific WAL/SHM files
-
-This repo now ignores everything inside `data/` except `data/.gitkeep`.
-
-### Should `data/` be pushed to GitHub?
-
-No, not in normal use.
-
-Recommended:
-
-- commit `data/.gitkeep`
-- ignore all generated DB and upload files
-- keep local test/application data out of the repository
-
-## Common Commands
+## Commands
 
 ```bash
 bun run dev
-bun run build
-bun run typecheck
-bun run test
-```
-
-## Contributing
-
-Small, focused pull requests are the best fit for this repo.
-
-Suggested flow:
-
-1. Fork the repo and create a feature branch.
-2. Run `bun install`.
-3. Create `.env` from `.env.example`.
-4. Make your changes.
-5. Run:
-
-```bash
+bun run convex:dev
+bun run lint
+bun run format
 bun run typecheck
 bun run test
 bun run build
 ```
-
-Before opening a PR:
-
-- do not commit `.env`
-- do not commit anything inside `data/` except `.gitkeep`
-- include screenshots or a short GIF for UI changes when possible
 
 ## Notes
 
-- The SQLite database is created automatically on first run.
-- Resume files and generated application history are stored locally.
-- If you change environment variables, restart the dev server.
-- On a different OS/architecture, native packages such as `better-sqlite3` and `sharp` should be installed on that machine rather than copied from another build output.
-
-## Troubleshooting
-
-### Database looks empty but the UI still shows data
-
-SQLite runs in WAL mode, so recent changes may be in `data/app.db-wal`, not only in `data/app.db`.
-
-### `OPENROUTER_API_KEY` missing
-
-Make sure `.env` exists and the dev server was restarted after editing it.
-
-### Native module errors
-
-If `better-sqlite3` or `sharp` fail to load, reinstall dependencies on the target machine:
-
-```bash
-rm -rf node_modules bun.lock
-bun install
-```
+- Resume files are stored in Convex file storage.
+- Resume metadata, parsed text, generated variants, and applications are stored in Convex documents.
+- OCR/PDF parsing and OpenRouter generation still run in the app server layer.
+- If you change environment variables, restart both the Vite dev server and `convex dev`.

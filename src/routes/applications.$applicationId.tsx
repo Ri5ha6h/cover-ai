@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react"
-import {
-  Link,
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useMutation, useQuery } from "convex/react"
 import { ArrowLeft, Trash2 } from "lucide-react"
 import {
   ApplicationDetailPane,
@@ -13,6 +9,8 @@ import {
   downloadTextFile,
   formatDate,
 } from "@/components/app/shared"
+import { api } from "@/lib/convex"
+import type { ApplicationDetail } from "@/lib/domain"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -23,38 +21,46 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  deleteApplication,
-  getApplication,
-  saveFinalLetter,
-  selectVariant,
-} from "@/server/functions"
 
 export const Route = createFileRoute("/applications/$applicationId")({
-  loader: async ({ params }) =>
-    getApplication({ data: { applicationId: params.applicationId } }),
   component: ApplicationDetailPage,
 })
 
 function ApplicationDetailPage() {
+  const { applicationId } = Route.useParams()
   const navigate = useNavigate()
-  const router = useRouter()
-  const loaderApplication = Route.useLoaderData()
-  const [application, setApplication] = useState(loaderApplication)
-  const [editorText, setEditorText] = useState(
-    loaderApplication?.finalLetterMarkdown ??
-      loaderApplication?.variants.find(
-        (variant) => variant.id === loaderApplication.selectedVariantId
-      )?.contentMarkdown ??
-      ""
-  )
+  const application = useQuery(api.applications.getById, {
+    applicationId,
+  }) as ApplicationDetail | null | undefined
+  const selectVariant = useMutation(api.applications.selectVariant)
+  const saveFinalLetter = useMutation(api.applications.saveFinalLetter)
+  const deleteApplication = useMutation(api.applications.deleteById)
+  const [editorText, setEditorText] = useState("")
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
-    setApplication(loaderApplication)
-  }, [loaderApplication])
+    const selectedVariant = application?.variants.find(
+      (variant) => variant.id === application.selectedVariantId
+    )
+    setEditorText(
+      application?.finalLetterMarkdown ?? selectedVariant?.contentMarkdown ?? ""
+    )
+  }, [application])
+
+  if (application === undefined) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Loading application</CardTitle>
+          <CardDescription>
+            Fetching the saved application record.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
 
   if (!application) {
     return (
@@ -62,7 +68,7 @@ function ApplicationDetailPage() {
         <CardHeader>
           <CardTitle>Application not found</CardTitle>
           <CardDescription>
-            The requested application could not be loaded from local history.
+            The requested application could not be loaded from Convex.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -71,30 +77,16 @@ function ApplicationDetailPage() {
 
   const currentApplication = application
 
-  async function refresh() {
-    await router.invalidate({ sync: true })
-    const detail = await getApplication({
-      data: { applicationId: currentApplication.id },
-    })
-    if (detail) {
-      setApplication(detail)
-    }
-    return detail
-  }
-
   async function handleVariantSelect(
     variantId: string,
     contentMarkdown: string
   ) {
     try {
       await selectVariant({
-        data: {
-          applicationId: currentApplication.id,
-          variantId,
-        },
+        applicationId: currentApplication.id,
+        variantId,
       })
 
-      await refresh()
       setEditorText(contentMarkdown)
       setFeedback("Variant moved into the editor.")
     } catch (error) {
@@ -110,13 +102,10 @@ function ApplicationDetailPage() {
 
     try {
       await saveFinalLetter({
-        data: {
-          applicationId: currentApplication.id,
-          finalLetterMarkdown: editorText,
-        },
+        applicationId: currentApplication.id,
+        finalLetterMarkdown: editorText.trim(),
       })
 
-      await refresh()
       setFeedback("Final cover letter saved.")
     } catch (error) {
       setFeedback(
@@ -151,10 +140,7 @@ function ApplicationDetailPage() {
     setFeedback(null)
 
     try {
-      await deleteApplication({
-        data: { applicationId: currentApplication.id },
-      })
-      await router.invalidate({ sync: true })
+      await deleteApplication({ applicationId: currentApplication.id })
       await navigate({ to: "/applications" })
     } catch (error) {
       setFeedback(
@@ -261,15 +247,11 @@ function ApplicationDetailPage() {
           <CardHeader>
             <CardTitle>Generated variants</CardTitle>
             <CardDescription>
-              Select any saved option to move it back into the editor.
+              Review the saved options and move the strongest one into the
+              editor.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            {currentApplication.variants.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No generated variants are stored for this application yet.
-              </p>
-            ) : null}
             {currentApplication.variants.map((variant) => (
               <button
                 key={variant.id}
@@ -282,14 +264,10 @@ function ApplicationDetailPage() {
                       )
                     : undefined
                 }
-                className={`rounded-[1.5rem] border px-4 py-4 text-left transition ${
-                  currentApplication.selectedVariantId === variant.id
-                    ? "border-primary/40 bg-primary/8 shadow-sm"
-                    : "border-border/60 bg-white/65 hover:border-primary/20 hover:bg-white/85"
-                }`}
+                className="rounded-[1.5rem] border border-border/60 bg-white/70 px-4 py-4 text-left transition hover:border-primary/20 hover:bg-white"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <div>
                     <p className="font-serif text-xl leading-none">
                       {variant.title}
                     </p>
@@ -312,7 +290,7 @@ function ApplicationDetailPage() {
         <ApplicationDetailPane
           editorText={editorText}
           onEditorChange={setEditorText}
-          onCopy={handleCopy}
+          onCopy={async () => handleCopy()}
           onDownload={(extension) =>
             downloadTextFile({
               content: editorText,
@@ -321,24 +299,10 @@ function ApplicationDetailPage() {
               extension,
             })
           }
-          onSave={handleSave}
+          onSave={async () => handleSave()}
           isSaving={isSaving}
         />
       </div>
-
-      <Card className="min-w-0">
-        <CardHeader>
-          <CardTitle>Job description snapshot</CardTitle>
-          <CardDescription>
-            The exact text used for this generation run is saved here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <pre className="max-h-[360px] overflow-auto rounded-[1.5rem] bg-background/80 p-5 text-sm leading-7 whitespace-pre-wrap text-foreground/85">
-            {currentApplication.jobDescription}
-          </pre>
-        </CardContent>
-      </Card>
     </div>
   )
 }

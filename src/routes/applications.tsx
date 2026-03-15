@@ -1,7 +1,10 @@
 import { useState } from "react"
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { useMutation, useQuery } from "convex/react"
 import { Search, Trash2 } from "lucide-react"
 import { StatusBadge, formatDate } from "@/components/app/shared"
+import { api } from "@/lib/convex"
+import type { ApplicationListItem } from "@/lib/domain"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -11,23 +14,37 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { deleteApplication, listApplicationsServer } from "@/server/functions"
 
 export const Route = createFileRoute("/applications")({
-  loader: async () => listApplicationsServer(),
   component: ApplicationsPage,
 })
 
 function ApplicationsPage() {
-  const router = useRouter()
-  const applications = Route.useLoaderData()
+  const applications = useQuery(api.applications.list, {}) as
+    | ApplicationListItem[]
+    | undefined
+  const deleteApplication = useMutation(api.applications.deleteById)
   const [query, setQuery] = useState("")
   const [deletingApplicationId, setDeletingApplicationId] = useState<
     string | null
   >(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  const filteredApplications = applications.filter((application) => {
+  if (!applications) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Loading applications</CardTitle>
+          <CardDescription>
+            Fetching saved jobs and generated letters.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  const allApplications = applications
+  const filteredApplications = allApplications.filter((application) => {
     const haystack = [
       application.companyName || "",
       application.roleTitle || "",
@@ -40,7 +57,7 @@ function ApplicationsPage() {
   })
 
   async function handleDelete(applicationId: string) {
-    const target = applications.find(
+    const target = allApplications.find(
       (application) => application.id === applicationId
     )
     const label = [target?.companyName, target?.roleTitle]
@@ -59,9 +76,8 @@ function ApplicationsPage() {
     setFeedback(null)
 
     try {
-      await deleteApplication({ data: { applicationId } })
-      await router.invalidate({ sync: true })
-      setFeedback("Application deleted from local history.")
+      await deleteApplication({ applicationId })
+      setFeedback("Application deleted from Convex.")
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Delete failed.")
     } finally {

@@ -242,11 +242,7 @@ function trimToWordLimit(value: string, maxWords: number) {
     return candidate
   }
 
-  return value
-    .trim()
-    .split(/\s+/)
-    .slice(0, maxWords)
-    .join(" ")
+  return value.trim().split(/\s+/).slice(0, maxWords).join(" ")
 }
 
 function getOverlapKeywords(input: GenerateCoverLettersInput) {

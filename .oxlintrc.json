@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "react", "jsx-a11y", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "settings": {
+    "react": {
+      "version": "19.2.4",
+      "linkComponents": [{ "name": "Link", "linkAttribute": "to" }]
+    }
+  },
+  "rules": {
+    "no-control-regex": "off",
+    "jsx-a11y/heading-has-content": "off",
+    "react/react-in-jsx-scope": "off"
+  },
+  "env": {
+    "browser": true,
+    "builtin": true
+  },
+  "ignorePatterns": [".output", "data", "node_modules", "src/routeTree.gen.ts"],
+  "overrides": [
+    {
+      "files": ["convex/**/*.ts", "src/server/**/*.ts", "vite.config.ts"],
+      "env": {
+        "node": true,
+        "builtin": true
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "env": {
+        "node": true,
+        "builtin": true
+      }
+    }
+  ]
+}

@@ -1,12 +1,11 @@
 import {
   type RefObject,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useTransition,
 } from "react"
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import {
   FileImage,
   FileText,
@@ -15,6 +14,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react"
+import { useAuth as useWorkOSAuth } from "@workos-inc/authkit-react"
+import { useMutation, useQuery } from "convex/react"
 import type {
   ApplicationDetail,
   ApplicationListItem,
@@ -42,41 +43,39 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
+import { api } from "@/lib/convex"
 import {
   createApplication,
-  deleteApplication,
-  deleteResume,
   generateVariants,
-  getApplication,
-  getResume,
-  getWorkspace,
   reparseResume,
-  saveFinalLetter,
-  selectVariant,
   updateResumeParsedText,
   uploadResume,
 } from "@/server/functions"
 
+const EMPTY_RESUMES: ResumeRecord[] = []
+const EMPTY_APPLICATIONS: ApplicationListItem[] = []
+
 export const Route = createFileRoute("/")({
-  loader: async () => getWorkspace(),
   component: App,
 })
 
 function App() {
-  const router = useRouter()
-  const workspace = Route.useLoaderData()
+  const { getAccessToken } = useWorkOSAuth()
+  const workspace = useQuery(api.workspace.get, {}) as
+    | {
+        resumes: ResumeRecord[]
+        applications: ApplicationListItem[]
+      }
+    | undefined
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [isPending, startTransition] = useTransition()
-  const [selectedResumeId, setSelectedResumeId] = useState<string | null>(
-    workspace.resumes[0]?.id ?? null
-  )
-  const [parsedText, setParsedText] = useState(
-    workspace.resumes[0]?.parsedText ?? ""
-  )
+  const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null)
+  const [parsedText, setParsedText] = useState("")
   const [jobDescription, setJobDescription] = useState("")
   const [blockingIssues, setBlockingIssues] = useState<MissingRequirement[]>([])
-  const [currentApplication, setCurrentApplication] =
-    useState<ApplicationDetail | null>(null)
+  const [currentApplicationId, setCurrentApplicationId] = useState<
+    string | null
+  >(null)
   const [editorText, setEditorText] = useState("")
   const [generationWarnings, setGenerationWarnings] = useState<string[]>([])
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -87,13 +86,29 @@ function App() {
   const [busyState, setBusyState] = useState<
     null | "upload" | "generate" | "save" | "delete"
   >(null)
+  const deleteResume = useMutation(api.resumes.deleteById)
+  const deleteApplication = useMutation(api.applications.deleteById)
+  const selectVariant = useMutation(api.applications.selectVariant)
+  const saveFinalLetter = useMutation(api.applications.saveFinalLetter)
+  const currentApplication = useQuery(
+    api.applications.getById,
+    currentApplicationId ? { applicationId: currentApplicationId } : "skip"
+  ) as ApplicationDetail | null | undefined
 
-  const resumes = workspace.resumes
-  const recentApplications = workspace.applications
-  const selectedResume = useMemo(
-    () => resumes.find((resume) => resume.id === selectedResumeId) ?? null,
-    [resumes, selectedResumeId]
-  )
+  const resumes = workspace?.resumes ?? EMPTY_RESUMES
+  const recentApplications = workspace?.applications ?? EMPTY_APPLICATIONS
+  const selectedResume =
+    resumes.find((resume) => resume.id === selectedResumeId) ?? null
+
+  async function getAccessTokenOrThrow() {
+    const accessToken = await getAccessToken()
+
+    if (!accessToken) {
+      throw new Error("Authentication required.")
+    }
+
+    return accessToken
+  }
 
   useEffect(() => {
     setSelectedResumeId((current) => {
@@ -108,40 +123,47 @@ function App() {
   useEffect(() => {
     if (!selectedResume) {
       setParsedText("")
+      setGenerationWarnings([])
       return
     }
 
     setParsedText(selectedResume.parsedText)
+    setGenerationWarnings(selectedResume.parseWarnings)
   }, [selectedResume])
 
-  async function invalidateRouter() {
-    await router.invalidate({ sync: true })
-  }
+  useEffect(() => {
+    if (!currentApplication) {
+      return
+    }
+
+    const selectedVariant = currentApplication.variants.find(
+      (variant) => variant.id === currentApplication.selectedVariantId
+    )
+
+    setEditorText(
+      currentApplication.finalLetterMarkdown ??
+        selectedVariant?.contentMarkdown ??
+        ""
+    )
+  }, [currentApplication])
 
   async function handleUpload(file: File) {
     setBusyState("upload")
     setFeedback(null)
 
     try {
+      const accessToken = await getAccessTokenOrThrow()
       const formData = new FormData()
       formData.set("resume", file)
+      formData.set("accessToken", accessToken)
       const { resumeId } = await uploadResume({ data: formData })
-      const uploadedResume = await getResume({ data: { resumeId } })
-
-      if (!uploadedResume) {
-        throw new Error(
-          "The uploaded resume could not be loaded back into the workspace."
-        )
-      }
-
-      await invalidateRouter()
 
       startTransition(() => {
-        setSelectedResumeId(uploadedResume.id)
+        setSelectedResumeId(resumeId)
         setBlockingIssues([])
-        setCurrentApplication(null)
+        setCurrentApplicationId(null)
         setEditorText("")
-        setGenerationWarnings(uploadedResume.parseWarnings)
+        setGenerationWarnings([])
       })
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Upload failed.")
@@ -161,26 +183,11 @@ function App() {
 
     await updateResumeParsedText({
       data: {
+        accessToken: await getAccessTokenOrThrow(),
         resumeId: selectedResume.id,
         parsedText,
       },
     })
-
-    const refreshedResume = await getResume({
-      data: { resumeId: selectedResume.id },
-    })
-    if (!refreshedResume) {
-      throw new Error("Resume refresh failed after saving edits.")
-    }
-
-    await invalidateRouter()
-
-    startTransition(() => {
-      setParsedText(refreshedResume.parsedText)
-      setGenerationWarnings(refreshedResume.parseWarnings)
-    })
-
-    return refreshedResume
   }
 
   async function handleReparse() {
@@ -192,22 +199,13 @@ function App() {
     setFeedback(null)
 
     try {
-      await reparseResume({ data: { resumeId: selectedResume.id } })
-      const refreshedResume = await getResume({
-        data: { resumeId: selectedResume.id },
+      await reparseResume({
+        data: {
+          accessToken: await getAccessTokenOrThrow(),
+          resumeId: selectedResume.id,
+        },
       })
-
-      if (!refreshedResume) {
-        throw new Error("Resume refresh failed after parsing.")
-      }
-
-      await invalidateRouter()
-
-      startTransition(() => {
-        setParsedText(refreshedResume.parsedText)
-        setGenerationWarnings(refreshedResume.parseWarnings)
-        setBlockingIssues([])
-      })
+      setBlockingIssues([])
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Re-parse failed.")
     } finally {
@@ -229,6 +227,7 @@ function App() {
       await persistResumeTextIfNeeded()
       const draft = await createApplication({
         data: {
+          accessToken: await getAccessTokenOrThrow(),
           resumeId: selectedResumeId,
           jobDescription,
         },
@@ -237,32 +236,23 @@ function App() {
       setBlockingIssues(draft.blockingIssues)
 
       if (draft.blockingIssues.length > 0) {
-        const blockedApplication = await getApplication({
-          data: { applicationId: draft.applicationId },
-        })
-
-        await invalidateRouter()
-
         startTransition(() => {
-          setCurrentApplication(blockedApplication)
+          setCurrentApplicationId(draft.applicationId)
           setEditorText("")
         })
         return
       }
 
       const result = await generateVariants({
-        data: { applicationId: draft.applicationId },
+        data: {
+          accessToken: await getAccessTokenOrThrow(),
+          applicationId: draft.applicationId,
+        },
       })
-      const detail = await getApplication({
-        data: { applicationId: draft.applicationId },
-      })
-
-      await invalidateRouter()
 
       startTransition(() => {
-        setCurrentApplication(detail)
+        setCurrentApplicationId(draft.applicationId)
         setGenerationWarnings(result.warnings)
-        setEditorText(detail?.finalLetterMarkdown ?? "")
       })
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Generation failed.")
@@ -280,20 +270,11 @@ function App() {
 
     try {
       await selectVariant({
-        data: {
-          applicationId: currentApplication.id,
-          variantId: variant.id,
-        },
+        applicationId: currentApplication.id,
+        variantId: variant.id,
       })
-
-      const detail = await getApplication({
-        data: { applicationId: currentApplication.id },
-      })
-
-      await invalidateRouter()
 
       startTransition(() => {
-        setCurrentApplication(detail)
         setEditorText(variant.contentMarkdown)
       })
     } catch (error) {
@@ -313,20 +294,8 @@ function App() {
 
     try {
       await saveFinalLetter({
-        data: {
-          applicationId: currentApplication.id,
-          finalLetterMarkdown: editorText,
-        },
-      })
-
-      const detail = await getApplication({
-        data: { applicationId: currentApplication.id },
-      })
-
-      await invalidateRouter()
-
-      startTransition(() => {
-        setCurrentApplication(detail)
+        applicationId: currentApplication.id,
+        finalLetterMarkdown: editorText.trim(),
       })
       setFeedback("Final letter saved to application history.")
     } catch (error) {
@@ -362,19 +331,18 @@ function App() {
     setFeedback(null)
 
     try {
-      await deleteApplication({ data: { applicationId } })
-      await invalidateRouter()
+      await deleteApplication({ applicationId })
 
       startTransition(() => {
         if (currentApplication?.id === applicationId) {
-          setCurrentApplication(null)
+          setCurrentApplicationId(null)
           setEditorText("")
           setBlockingIssues([])
           setGenerationWarnings([])
         }
       })
 
-      setFeedback("Application deleted from local history.")
+      setFeedback("Application deleted from your workspace.")
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Delete failed.")
     } finally {
@@ -389,7 +357,7 @@ function App() {
 
     if (
       !window.confirm(
-        `Delete ${label}? This removes the uploaded file and parsed resume text from local storage.`
+        `Delete ${label}? This removes the uploaded file and parsed resume text from Convex storage.`
       )
     ) {
       return
@@ -400,27 +368,39 @@ function App() {
     setFeedback(null)
 
     try {
-      await deleteResume({ data: { resumeId } })
-      await invalidateRouter()
+      await deleteResume({ resumeId })
 
       startTransition(() => {
         if (selectedResumeId === resumeId) {
           setSelectedResumeId(null)
           setParsedText("")
           setBlockingIssues([])
-          setCurrentApplication(null)
+          setCurrentApplicationId(null)
           setEditorText("")
           setGenerationWarnings([])
         }
       })
 
-      setFeedback("Resume deleted from the local library.")
+      setFeedback("Resume deleted from the Convex library.")
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Delete failed.")
     } finally {
       setDeletingResumeId(null)
       setBusyState(null)
     }
+  }
+
+  if (!workspace) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Loading workspace</CardTitle>
+          <CardDescription>
+            Fetching resumes and applications from Convex.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
   }
 
   return (
@@ -442,7 +422,7 @@ function App() {
             onResumeSelect={(resumeId) => {
               setSelectedResumeId(resumeId)
               setBlockingIssues([])
-              setCurrentApplication(null)
+              setCurrentApplicationId(null)
               setGenerationWarnings([])
               setEditorText("")
             }}
@@ -472,7 +452,9 @@ function App() {
                 ? () => void handleDeleteResume(selectedResume.id)
                 : undefined
             }
-            isDeleting={busyState === "delete" && deletingResumeId === selectedResume?.id}
+            isDeleting={
+              busyState === "delete" && deletingResumeId === selectedResume?.id
+            }
           />
 
           <JobDescriptionSection
@@ -558,20 +540,20 @@ function StudioRulesCard() {
         </CardTitle>
         <CardDescription>
           The workflow blocks missing must-have requirements, preserves every
-          resume snapshot, and saves each application into local history.
+          resume snapshot, and saves each application into Convex history.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 p-6 text-sm leading-7 text-muted-foreground">
         <p>
-          The app keeps original resume files, editable parsed text, role
-          metadata, generated variants, and the final selected letter in local
-          SQLite storage.
+          The app keeps original resume files in Convex storage and stores
+          editable parsed text, role metadata, generated variants, and final
+          letters in Convex documents.
         </p>
         <div className="flex flex-wrap gap-2">
           <Badge>TXT / PDF / Image</Badge>
           <Badge>Strict evidence only</Badge>
           <Badge>Exactly 5 variants</Badge>
-          <Badge>Local history</Badge>
+          <Badge>Convex history</Badge>
         </div>
       </CardContent>
     </Card>
@@ -809,7 +791,11 @@ function JobDescriptionSection({
           <p className="text-sm text-muted-foreground">
             {jobDescription.length.toLocaleString()} characters
           </p>
-          <Button size="lg" onClick={onGenerate} disabled={!canGenerate || isGenerating}>
+          <Button
+            size="lg"
+            onClick={onGenerate}
+            disabled={!canGenerate || isGenerating}
+          >
             {isGenerating ? (
               <>
                 <LoaderCircle className="animate-spin" />
