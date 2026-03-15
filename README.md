@@ -2,7 +2,7 @@
 
 Cover Letter Studio is a TanStack Start app for generating tailored cover letters from a resume and a pasted job description.
 
-It now uses:
+It uses:
 
 - WorkOS AuthKit for authentication
 - Convex for user data, application history, and resume file storage
@@ -57,7 +57,7 @@ VITE_CONVEX_URL=https://your-deployment.convex.cloud
 CONVEX_URL=https://your-deployment.convex.cloud
 VITE_WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
 WORKOS_CLIENT_ID=client_xxxxxxxxxxxxx
-VITE_WORKOS_REDIRECT_URI=http://localhost:5173
+VITE_WORKOS_REDIRECT_URI=http://localhost:5173/callback
 OPENROUTER_API_KEY=your_openrouter_api_key
 ```
 
@@ -69,6 +69,13 @@ WORKOS_ISSUER=https://api.workos.com
 OPENROUTER_MODEL=google/gemini-3.1-flash-lite-preview
 ```
 
+Notes:
+
+- `VITE_CONVEX_URL` is used by the browser.
+- `CONVEX_URL` is used by the server-side workflow layer.
+- `WORKOS_CLIENT_ID` is required by `convex/auth.config.ts`.
+- The app is pinned to `http://localhost:5173` in dev. If that port is busy, `bun run dev` will fail instead of silently switching ports.
+
 ### 3. Configure Convex
 
 Run Convex in a separate terminal:
@@ -79,14 +86,25 @@ bun run convex:dev
 
 The first run will link or create your Convex project and generate the local Convex metadata it needs.
 
+Whenever you change:
+
+- `convex/auth.config.ts`
+- `convex/schema.ts`
+- Convex functions under `convex/`
+
+restart `bun run convex:dev`.
+
 ### 4. Configure WorkOS AuthKit
 
 In WorkOS:
 
 1. Create an AuthKit application.
 2. Add `http://localhost:5173` to allowed origins.
-3. Add your redirect URI, for example `http://localhost:5173`.
+3. Add `http://localhost:5173/callback` as an allowed redirect URI.
 4. Copy the client ID into `VITE_WORKOS_CLIENT_ID` and `WORKOS_CLIENT_ID`.
+5. Optionally set the App Homepage URL to `http://localhost:5173`.
+
+The app now passes an explicit `returnTo` on logout, so the homepage setting is optional for local development, but it is still a good default to configure in WorkOS.
 
 References:
 
@@ -95,8 +113,22 @@ References:
 
 ### 5. Start the app
 
+Start Convex:
+
+```bash
+bun run convex:dev
+```
+
+In another terminal, start the app:
+
 ```bash
 bun run dev
+```
+
+Then open:
+
+```txt
+http://localhost:5173
 ```
 
 If you use `portless`:
@@ -105,21 +137,64 @@ If you use `portless`:
 bun run dev:portless
 ```
 
+If you do that, update your WorkOS allowed origin and redirect URI to the actual portless URL. Do not keep `localhost:5173/callback` in WorkOS unless the app is really running there.
+
 ## Commands
 
 ```bash
 bun run dev
+bun run dev:portless
 bun run convex:dev
 bun run lint
+bun run lint:fix
 bun run format
+bun run format:check
 bun run typecheck
 bun run test
 bun run build
 ```
 
-## Notes
+## Architecture Notes
 
 - Resume files are stored in Convex file storage.
 - Resume metadata, parsed text, generated variants, and applications are stored in Convex documents.
 - OCR/PDF parsing and OpenRouter generation still run in the app server layer.
+- Auth is handled client-side with WorkOS AuthKit, while Convex validates the WorkOS JWTs in `convex/auth.config.ts`.
+- The app syncs the signed-in WorkOS user into the Convex `users` table on login.
+
+## Troubleshooting
+
+### Stuck on "Loading your workspace"
+
+Usually means WorkOS login succeeded but Convex auth did not.
+
+Check:
+
+- `WORKOS_CLIENT_ID` matches the same WorkOS app as `VITE_WORKOS_CLIENT_ID`
+- `bun run convex:dev` was restarted after changing `convex/auth.config.ts`
+- the Convex deployment URL in `CONVEX_URL` / `VITE_CONVEX_URL` is correct
+
+### Redirect returns to `localhost` but the browser says connection refused
+
+Your WorkOS redirect URI and the actual dev server URL do not match.
+
+For normal local dev, use:
+
+```txt
+http://localhost:5173/callback
+```
+
+If you are using `portless`, use the real portless callback URL instead.
+
+### Email is `null` in the Convex `users` table
+
+The app now falls back to the WorkOS client user profile when syncing the Convex user record. Sign out and sign back in after pulling the latest changes.
+
+### Logout shows a WorkOS homepage error
+
+The app now passes an explicit logout `returnTo`, so local logout should return to the app root. If you still see the WorkOS homepage error, restart the dev server and verify you are running the latest code.
+
+## Notes
+
 - If you change environment variables, restart both the Vite dev server and `convex dev`.
+- Build output includes native dependencies like `sharp`, so production runtime OS/architecture must match the build target or rebuild there.
