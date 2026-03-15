@@ -12,6 +12,7 @@
   },
   "sortPackageJson": false,
   "ignorePatterns": [
+    "convex/_generated",
     "package-lock.json",
     "pnpm-lock.yaml",
     "src/routeTree.gen.ts",
