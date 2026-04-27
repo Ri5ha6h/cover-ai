@@ -29,7 +29,8 @@ It uses:
 
 - TanStack Start + React 19
 - shadcn UI
-- Bun
+- Bun for dependency management
+- pnpm for running project scripts
 - Convex
 - WorkOS AuthKit
 - OpenRouter through the AI SDK
@@ -41,6 +42,16 @@ It uses:
 ```bash
 bun install
 ```
+
+Use Bun for dependency changes too:
+
+```bash
+bun add <package>
+bun remove <package>
+bun update
+```
+
+Do not run `pnpm install`, `npm install`, or `yarn install` in this project. The `bun.lock` file is the only dependency lockfile.
 
 ### 2. Configure environment variables
 
@@ -74,14 +85,14 @@ Notes:
 - `VITE_CONVEX_URL` is used by the browser.
 - `CONVEX_URL` is used by the server-side workflow layer.
 - `WORKOS_CLIENT_ID` is required by `convex/auth.config.ts`.
-- The app is pinned to `http://localhost:5173` in dev. If that port is busy, `bun run dev` will fail instead of silently switching ports.
+- The app is pinned to `http://localhost:5173` in dev. If that port is busy, `pnpm run dev` will fail instead of silently switching ports.
 
 ### 3. Configure Convex
 
 Run Convex in a separate terminal:
 
 ```bash
-bun run convex:dev
+pnpm run convex:dev
 ```
 
 The first run will link or create your Convex project and generate the local Convex metadata it needs.
@@ -92,7 +103,7 @@ Whenever you change:
 - `convex/schema.ts`
 - Convex functions under `convex/`
 
-restart `bun run convex:dev`.
+restart `pnpm run convex:dev`.
 
 ### 4. Configure WorkOS AuthKit
 
@@ -116,13 +127,13 @@ References:
 Start Convex:
 
 ```bash
-bun run convex:dev
+pnpm run convex:dev
 ```
 
 In another terminal, start the app:
 
 ```bash
-bun run dev
+pnpm run dev
 ```
 
 Then open:
@@ -134,7 +145,7 @@ http://localhost:5173
 If you use `portless`:
 
 ```bash
-bun run dev:portless
+pnpm run dev:portless
 ```
 
 If you do that, update your WorkOS allowed origin and redirect URI to the actual portless URL. Do not keep `localhost:5173/callback` in WorkOS unless the app is really running there.
@@ -142,16 +153,16 @@ If you do that, update your WorkOS allowed origin and redirect URI to the actual
 ## Commands
 
 ```bash
-bun run dev
-bun run dev:portless
-bun run convex:dev
-bun run lint
-bun run lint:fix
-bun run format
-bun run format:check
-bun run typecheck
-bun run test
-bun run build
+pnpm run dev
+pnpm run dev:portless
+pnpm run convex:dev
+pnpm run lint
+pnpm run lint:fix
+pnpm run format
+pnpm run format:check
+pnpm run typecheck
+pnpm run test
+pnpm run build
 ```
 
 ## Architecture Notes
@@ -171,7 +182,7 @@ Usually means WorkOS login succeeded but Convex auth did not.
 Check:
 
 - `WORKOS_CLIENT_ID` matches the same WorkOS app as `VITE_WORKOS_CLIENT_ID`
-- `bun run convex:dev` was restarted after changing `convex/auth.config.ts`
+- `pnpm run convex:dev` was restarted after changing `convex/auth.config.ts`
 - the Convex deployment URL in `CONVEX_URL` / `VITE_CONVEX_URL` is correct
 
 ### Redirect returns to `localhost` but the browser says connection refused
