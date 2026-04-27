@@ -8,6 +8,56 @@ import {
   toResumeRecord,
 } from "./lib"
 
+const builderLink = v.object({
+  id: v.string(),
+  label: v.string(),
+  url: v.string(),
+})
+const builderExperience = v.object({
+  id: v.string(),
+  company: v.string(),
+  role: v.string(),
+  location: v.string(),
+  startDate: v.string(),
+  endDate: v.string(),
+  highlights: v.array(v.string()),
+})
+const builderEducation = v.object({
+  id: v.string(),
+  school: v.string(),
+  degree: v.string(),
+  location: v.string(),
+  startDate: v.string(),
+  endDate: v.string(),
+  details: v.array(v.string()),
+})
+const builderProject = v.object({
+  id: v.string(),
+  name: v.string(),
+  role: v.string(),
+  url: v.string(),
+  highlights: v.array(v.string()),
+})
+const builderDocument = v.object({
+  basics: v.object({
+    fullName: v.string(),
+    headline: v.string(),
+    email: v.string(),
+    phone: v.string(),
+    location: v.string(),
+    links: v.array(builderLink),
+  }),
+  summary: v.string(),
+  skills: v.array(v.string()),
+  experience: v.array(builderExperience),
+  education: v.array(builderEducation),
+  projects: v.array(builderProject),
+  metadata: v.object({
+    title: v.string(),
+    template: v.literal("editorial"),
+  }),
+})
+
 export const list = query({
   args: {},
   handler: async (ctx) => {
@@ -39,6 +89,10 @@ export const getSource = query({
   },
   handler: async (ctx, args) => {
     const { resume } = await getOwnedResume(ctx, args.resumeId)
+    if (!resume.storageId) {
+      throw new Error("Builder resumes do not have an uploaded source file.")
+    }
+
     const downloadUrl = await ctx.storage.getUrl(resume.storageId)
 
     if (!downloadUrl) {
@@ -103,9 +157,78 @@ export const createUploaded = mutation({
       parseStatus: args.parseStatus,
       parseWarnings: args.parseWarnings,
       profile: args.profile,
+      builderDocument: null,
       lastUsedAt: null,
       createdAt: timestamp,
       updatedAt: timestamp,
+    })
+  },
+})
+
+export const createBuilder = mutation({
+  args: {
+    document: builderDocument,
+    parsedText: v.string(),
+    name: v.string(),
+    profile: v.object({
+      candidateName: v.union(v.null(), v.string()),
+      topSkills: v.array(v.string()),
+      recentCompanies: v.array(v.string()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const { user } = await requireCurrentUser(ctx)
+    const timestamp = now()
+
+    return ctx.db.insert("resumes", {
+      userId: user._id,
+      name: args.name,
+      originalFileName: `${args.name}.json`,
+      mimeType: "application/json",
+      sourceKind: "builder",
+      storageId: null,
+      fileSizeBytes: JSON.stringify(args.document).length,
+      parsedText: args.parsedText,
+      parseStatus: "success",
+      parseWarnings: [],
+      profile: args.profile,
+      builderDocument: args.document,
+      lastUsedAt: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+  },
+})
+
+export const updateBuilder = mutation({
+  args: {
+    resumeId: v.id("resumes"),
+    document: builderDocument,
+    parsedText: v.string(),
+    name: v.string(),
+    profile: v.object({
+      candidateName: v.union(v.null(), v.string()),
+      topSkills: v.array(v.string()),
+      recentCompanies: v.array(v.string()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const { resume } = await getOwnedResume(ctx, args.resumeId)
+
+    if (resume.sourceKind !== "builder") {
+      throw new Error("Only builder resumes can be edited in the builder.")
+    }
+
+    await ctx.db.patch(resume._id, {
+      name: args.name,
+      originalFileName: `${args.name}.json`,
+      fileSizeBytes: JSON.stringify(args.document).length,
+      parsedText: args.parsedText,
+      parseStatus: "success",
+      parseWarnings: [],
+      profile: args.profile,
+      builderDocument: args.document,
+      updatedAt: now(),
     })
   },
 })
@@ -178,7 +301,9 @@ export const deleteById = mutation({
       )
     }
 
-    await ctx.storage.delete(resume.storageId)
+    if (resume.storageId) {
+      await ctx.storage.delete(resume.storageId)
+    }
     await ctx.db.delete(resume._id)
   },
 })

@@ -426,7 +426,11 @@ function App() {
               setGenerationWarnings([])
               setEditorText("")
             }}
-            onReparse={() => void handleReparse()}
+            onReparse={
+              selectedResume?.sourceKind === "builder"
+                ? undefined
+                : () => void handleReparse()
+            }
             deletingResumeId={deletingResumeId}
             onDelete={(resumeId) => void handleDeleteResume(resumeId)}
           />
@@ -579,7 +583,7 @@ function ResumeDeskSection({
   selectedResumeId: string | null
   onFileSelected: (file: File) => void
   onResumeSelect: (resumeId: string) => void
-  onReparse: () => void
+  onReparse?: () => void
   deletingResumeId: string | null
   onDelete: (resumeId: string) => void
 }) {
@@ -630,10 +634,12 @@ function ResumeDeskSection({
         />
         {selectedResume ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={onReparse}>
-              <RefreshCcw />
-              Re-parse
-            </Button>
+            {onReparse ? (
+              <Button variant="outline" onClick={onReparse}>
+                <RefreshCcw />
+                Re-parse
+              </Button>
+            ) : null}
             <Link to="/resumes" className="inline-flex">
               <Button variant="ghost">Open Resume Library</Button>
             </Link>

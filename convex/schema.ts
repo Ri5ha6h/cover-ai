@@ -2,6 +2,55 @@ import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
 
 const nullableString = v.union(v.null(), v.string())
+const builderLink = v.object({
+  id: v.string(),
+  label: v.string(),
+  url: v.string(),
+})
+const builderExperience = v.object({
+  id: v.string(),
+  company: v.string(),
+  role: v.string(),
+  location: v.string(),
+  startDate: v.string(),
+  endDate: v.string(),
+  highlights: v.array(v.string()),
+})
+const builderEducation = v.object({
+  id: v.string(),
+  school: v.string(),
+  degree: v.string(),
+  location: v.string(),
+  startDate: v.string(),
+  endDate: v.string(),
+  details: v.array(v.string()),
+})
+const builderProject = v.object({
+  id: v.string(),
+  name: v.string(),
+  role: v.string(),
+  url: v.string(),
+  highlights: v.array(v.string()),
+})
+const builderDocument = v.object({
+  basics: v.object({
+    fullName: v.string(),
+    headline: v.string(),
+    email: v.string(),
+    phone: v.string(),
+    location: v.string(),
+    links: v.array(builderLink),
+  }),
+  summary: v.string(),
+  skills: v.array(v.string()),
+  experience: v.array(builderExperience),
+  education: v.array(builderEducation),
+  projects: v.array(builderProject),
+  metadata: v.object({
+    title: v.string(),
+    template: v.literal("editorial"),
+  }),
+})
 
 export default defineSchema({
   users: defineTable({
@@ -26,9 +75,10 @@ export default defineSchema({
     sourceKind: v.union(
       v.literal("text"),
       v.literal("pdf"),
-      v.literal("image")
+      v.literal("image"),
+      v.literal("builder")
     ),
-    storageId: v.id("_storage"),
+    storageId: v.union(v.null(), v.id("_storage")),
     fileSizeBytes: v.number(),
     parsedText: v.string(),
     parseStatus: v.union(
@@ -42,6 +92,7 @@ export default defineSchema({
       topSkills: v.array(v.string()),
       recentCompanies: v.array(v.string()),
     }),
+    builderDocument: v.optional(v.union(v.null(), builderDocument)),
     lastUsedAt: nullableString,
     createdAt: v.string(),
     updatedAt: v.string(),

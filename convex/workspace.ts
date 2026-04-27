@@ -55,6 +55,7 @@ export const get = query({
           parseStatus: resume.parseStatus,
           parseWarnings: resume.parseWarnings,
           profile: resume.profile,
+          builderDocument: resume.builderDocument ?? null,
           lastUsedAt: resume.lastUsedAt,
           createdAt: resume.createdAt,
           updatedAt: resume.updatedAt,

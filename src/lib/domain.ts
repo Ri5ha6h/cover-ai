@@ -1,4 +1,6 @@
-export type ResumeSourceKind = "text" | "pdf" | "image"
+import type { ResumeBuilderDocument } from "@/lib/resume-builder"
+
+export type ResumeSourceKind = "text" | "pdf" | "image" | "builder"
 
 export type ParseStatus = "pending" | "success" | "failed"
 
@@ -32,12 +34,13 @@ export type ResumeRecord = {
   originalFileName: string
   mimeType: string
   sourceKind: ResumeSourceKind
-  storageId: string
+  storageId: string | null
   fileSizeBytes: number
   parsedText: string
   parseStatus: ParseStatus
   parseWarnings: string[]
   profile: ResumeProfile
+  builderDocument?: ResumeBuilderDocument | null
   lastUsedAt: string | null
   createdAt: string
   updatedAt: string

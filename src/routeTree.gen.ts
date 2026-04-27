@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResumesRouteImport } from './routes/resumes'
+import { Route as ResumeBuilderRouteImport } from './routes/resume-builder'
 import { Route as ApplicationsRouteImport } from './routes/applications'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApplicationsApplicationIdRouteImport } from './routes/applications.$applicationId'
@@ -17,6 +18,11 @@ import { Route as ApplicationsApplicationIdRouteImport } from './routes/applicat
 const ResumesRoute = ResumesRouteImport.update({
   id: '/resumes',
   path: '/resumes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResumeBuilderRoute = ResumeBuilderRouteImport.update({
+  id: '/resume-builder',
+  path: '/resume-builder',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApplicationsRoute = ApplicationsRouteImport.update({
@@ -39,12 +45,14 @@ const ApplicationsApplicationIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/applications': typeof ApplicationsRouteWithChildren
+  '/resume-builder': typeof ResumeBuilderRoute
   '/resumes': typeof ResumesRoute
   '/applications/$applicationId': typeof ApplicationsApplicationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/applications': typeof ApplicationsRouteWithChildren
+  '/resume-builder': typeof ResumeBuilderRoute
   '/resumes': typeof ResumesRoute
   '/applications/$applicationId': typeof ApplicationsApplicationIdRoute
 }
@@ -52,18 +60,30 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/applications': typeof ApplicationsRouteWithChildren
+  '/resume-builder': typeof ResumeBuilderRoute
   '/resumes': typeof ResumesRoute
   '/applications/$applicationId': typeof ApplicationsApplicationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/applications' | '/resumes' | '/applications/$applicationId'
+  fullPaths:
+    | '/'
+    | '/applications'
+    | '/resume-builder'
+    | '/resumes'
+    | '/applications/$applicationId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/applications' | '/resumes' | '/applications/$applicationId'
+  to:
+    | '/'
+    | '/applications'
+    | '/resume-builder'
+    | '/resumes'
+    | '/applications/$applicationId'
   id:
     | '__root__'
     | '/'
     | '/applications'
+    | '/resume-builder'
     | '/resumes'
     | '/applications/$applicationId'
   fileRoutesById: FileRoutesById
@@ -71,6 +91,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApplicationsRoute: typeof ApplicationsRouteWithChildren
+  ResumeBuilderRoute: typeof ResumeBuilderRoute
   ResumesRoute: typeof ResumesRoute
 }
 
@@ -81,6 +102,13 @@ declare module '@tanstack/react-router' {
       path: '/resumes'
       fullPath: '/resumes'
       preLoaderRoute: typeof ResumesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resume-builder': {
+      id: '/resume-builder'
+      path: '/resume-builder'
+      fullPath: '/resume-builder'
+      preLoaderRoute: typeof ResumeBuilderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/applications': {
@@ -122,6 +150,7 @@ const ApplicationsRouteWithChildren = ApplicationsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApplicationsRoute: ApplicationsRouteWithChildren,
+  ResumeBuilderRoute: ResumeBuilderRoute,
   ResumesRoute: ResumesRoute,
 }
 export const routeTree = rootRouteImport

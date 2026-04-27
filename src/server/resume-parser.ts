@@ -7,7 +7,7 @@ import type {
   ResumeSourceKind,
 } from "@/lib/domain"
 
-const TESSERACT_CACHE_DIR = path.join(process.cwd(), "data", ".tesseract-cache")
+const TESSERACT_CACHE_DIR = path.join(process.cwd(), ".cache", "tesseract")
 
 const SKILL_CATALOG = [
   "react",

@@ -12,5 +12,5 @@ count.txt
 .vinxi
 __unconfig*
 todos.json
-data/*
-!data/.gitkeep
+.cache/*
+!.cache/.gitkeep

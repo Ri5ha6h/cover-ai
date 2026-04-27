@@ -4,6 +4,12 @@ type CoverLetterFilenameInput = {
   extension: "md" | "txt"
 }
 
+type ResumeFilenameInput = {
+  title?: string | null
+  candidateName?: string | null
+  extension: "pdf" | "docx" | "txt" | "md" | "json"
+}
+
 function slugify(value: string) {
   return value
     .toLowerCase()
@@ -21,4 +27,14 @@ export function buildCoverLetterFilename({
   const role = slugify(roleTitle || "cover-letter")
 
   return `${company}-${role}.${extension}`
+}
+
+export function buildResumeFilename({
+  title,
+  candidateName,
+  extension,
+}: ResumeFilenameInput) {
+  const label = slugify(title || candidateName || "resume")
+
+  return `${label || "resume"}.${extension}`
 }

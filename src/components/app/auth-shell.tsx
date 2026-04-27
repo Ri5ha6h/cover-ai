@@ -188,6 +188,15 @@ function Header({ children }: { children: React.ReactNode }) {
             >
               Resumes
             </Link>
+            <Link
+              to="/resume-builder"
+              className="rounded-full px-4 py-2 text-sm text-muted-foreground transition hover:text-foreground"
+              activeProps={{
+                className: "rounded-full bg-primary text-primary-foreground",
+              }}
+            >
+              Builder
+            </Link>
           </nav>
           <div className="flex items-center gap-2 rounded-full border border-border/60 bg-white/70 px-4 py-2 text-sm shadow-sm backdrop-blur">
             <UserRound className="size-4 text-muted-foreground" />
